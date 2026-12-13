@@ -64,13 +64,18 @@ BEGIN
     GRANT SELECT ON ALL TABLES IN SCHEMA bronze, silver, gold TO role_analyst;
     GRANT SELECT ON ALL SEQUENCES IN SCHEMA bronze, silver, gold TO role_analyst;
 
-    -- Default privileges for future dbt builds / tables
+    -- Default privileges for future dbt builds / tables (both postgres and dbt_runner)
     ALTER DEFAULT PRIVILEGES IN SCHEMA bronze GRANT SELECT ON TABLES TO role_analyst;
     ALTER DEFAULT PRIVILEGES IN SCHEMA silver GRANT SELECT ON TABLES TO role_analyst;
     ALTER DEFAULT PRIVILEGES IN SCHEMA gold   GRANT SELECT ON TABLES TO role_analyst;
     ALTER DEFAULT PRIVILEGES IN SCHEMA bronze GRANT SELECT ON SEQUENCES TO role_analyst;
     ALTER DEFAULT PRIVILEGES IN SCHEMA silver GRANT SELECT ON SEQUENCES TO role_analyst;
     ALTER DEFAULT PRIVILEGES IN SCHEMA gold   GRANT SELECT ON SEQUENCES TO role_analyst;
+
+    IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'dbt_runner') THEN
+        ALTER DEFAULT PRIVILEGES FOR ROLE dbt_runner IN SCHEMA bronze, silver, gold GRANT SELECT ON TABLES TO role_analyst;
+        ALTER DEFAULT PRIVILEGES FOR ROLE dbt_runner IN SCHEMA bronze, silver, gold GRANT SELECT ON SEQUENCES TO role_analyst;
+    END IF;
 
     -- =========================================================================
     -- B. PERMISSIONS FOR role_prod_readonly (Production ONLY)
@@ -94,6 +99,11 @@ BEGIN
         ALTER DEFAULT PRIVILEGES IN SCHEMA bronze GRANT SELECT ON SEQUENCES TO role_prod_readonly;
         ALTER DEFAULT PRIVILEGES IN SCHEMA silver GRANT SELECT ON SEQUENCES TO role_prod_readonly;
         ALTER DEFAULT PRIVILEGES IN SCHEMA gold   GRANT SELECT ON SEQUENCES TO role_prod_readonly;
+
+        IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'dbt_runner') THEN
+            ALTER DEFAULT PRIVILEGES FOR ROLE dbt_runner IN SCHEMA bronze, silver, gold GRANT SELECT ON TABLES TO role_prod_readonly;
+            ALTER DEFAULT PRIVILEGES FOR ROLE dbt_runner IN SCHEMA bronze, silver, gold GRANT SELECT ON SEQUENCES TO role_prod_readonly;
+        END IF;
     END IF;
 END
 $$;
