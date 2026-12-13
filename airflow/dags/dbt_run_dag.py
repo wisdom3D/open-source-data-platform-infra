@@ -33,8 +33,9 @@ dbt_env = {
     "DBT_PROD_HOST": os.environ.get("DBT_PROD_HOST", "postgres"),
     "DBT_PROD_PORT": os.environ.get("DBT_PROD_PORT", "5432"),
     "DBT_PROD_DB": os.environ.get("DBT_PROD_DB", "analytics_prod"),
-    "DBT_DB_USER": os.environ.get("DBT_DB_USER", "dbt_runner"),
-    "DBT_DB_PASSWORD": os.environ.get("DBT_DB_PASSWORD", "dbt_runner_pass"),
+    "DBT_DATABASE": os.environ.get("DBT_PROD_DB", "analytics_prod"),
+    "DBT_USER": os.environ.get("DBT_DB_USER", "dbt_runner"),
+    "DBT_PASSWORD": os.environ.get("DBT_DB_PASSWORD", "dbt_runner_pass"),
     "DBT_PROD_SCHEMA": os.environ.get("DBT_PROD_SCHEMA", "public"),
 }
 
@@ -55,8 +56,8 @@ with DAG(
         task_id="dbt_precheck",
         bash_command=f"""
             echo "=== Validating dbt project path ==="
-            if [ ! -d "{DBT_PROJECT_DIR}" ]; then
-                echo "CRITICAL ERROR: Directory {DBT_PROJECT_DIR} not found or unmounted!" >&2
+            if [ ! -f "{DBT_PROJECT_DIR}/dbt_project.yml" ]; then
+                echo "CRITICAL ERROR: {DBT_PROJECT_DIR}/dbt_project.yml not found (unmounted or stale bind mount)!" >&2
                 exit 1
             fi
             echo "Project found at {DBT_PROJECT_DIR}. Listing contents:"
