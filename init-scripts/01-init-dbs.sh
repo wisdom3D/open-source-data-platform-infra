@@ -134,6 +134,8 @@ EOSQL
             ALTER DEFAULT PRIVILEGES IN SCHEMA bronze GRANT SELECT ON TABLES TO role_analyst;
             ALTER DEFAULT PRIVILEGES IN SCHEMA silver GRANT SELECT ON TABLES TO role_analyst;
             ALTER DEFAULT PRIVILEGES IN SCHEMA gold   GRANT SELECT ON TABLES TO role_analyst;
+            ALTER DEFAULT PRIVILEGES FOR ROLE ${DBT_DB_USER} IN SCHEMA bronze, silver, gold GRANT SELECT ON TABLES TO role_analyst;
+            ALTER DEFAULT PRIVILEGES FOR ROLE ${DBT_DB_USER} IN SCHEMA bronze, silver, gold GRANT SELECT ON SEQUENCES TO role_analyst;
 
             -- role_prod_readonly: prod only
             IF current_db LIKE '%staging%' THEN
@@ -147,6 +149,8 @@ EOSQL
                 ALTER DEFAULT PRIVILEGES IN SCHEMA bronze GRANT SELECT ON TABLES TO role_prod_readonly;
                 ALTER DEFAULT PRIVILEGES IN SCHEMA silver GRANT SELECT ON TABLES TO role_prod_readonly;
                 ALTER DEFAULT PRIVILEGES IN SCHEMA gold   GRANT SELECT ON TABLES TO role_prod_readonly;
+                ALTER DEFAULT PRIVILEGES FOR ROLE ${DBT_DB_USER} IN SCHEMA bronze, silver, gold GRANT SELECT ON TABLES TO role_prod_readonly;
+                ALTER DEFAULT PRIVILEGES FOR ROLE ${DBT_DB_USER} IN SCHEMA bronze, silver, gold GRANT SELECT ON SEQUENCES TO role_prod_readonly;
             END IF;
         END
         \$\$;
