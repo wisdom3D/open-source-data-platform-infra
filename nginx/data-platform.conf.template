@@ -1,10 +1,10 @@
 # ==============================================================================
 # Nginx Configuration Template - Open Source Data Platform
-# Generates isolated vhosts for Airflow and Superset without impacting existing hosts.
+# Generates isolated vhosts for Airflow, Superset, and nao without impacting existing hosts.
 # ==============================================================================
 # Usage (run from repository root with .env loaded):
 #   set -a && source .env && set +a
-#   envsubst '${AIRFLOW_DOMAIN} ${SUPERSET_DOMAIN} ${AIRFLOW_HOST_PORT} ${SUPERSET_HOST_PORT}' \
+#   envsubst '${AIRFLOW_DOMAIN} ${SUPERSET_DOMAIN} ${NAO_DOMAIN} ${AIRFLOW_HOST_PORT} ${SUPERSET_HOST_PORT} ${NAO_HOST_PORT}' \
 #     < nginx/data-platform.conf.template \
 #     | sudo tee /etc/nginx/sites-available/open-source-data-platform.conf
 # ==============================================================================
@@ -72,6 +72,42 @@ server {
         proxy_set_header Connection "upgrade";
 
         # Timeouts for SQL Lab queries and dashboard rendering
+        proxy_connect_timeout 300s;
+        proxy_send_timeout    300s;
+        proxy_read_timeout    300s;
+    }
+}
+
+# ------------------------------------------------------------------------------
+# 3. NAO AI DATA AGENT REVERSE PROXY
+# ------------------------------------------------------------------------------
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${NAO_DOMAIN};
+
+    client_max_body_size 50M;
+
+    access_log /var/log/nginx/nao_access.log;
+    error_log  /var/log/nginx/nao_error.log;
+
+    location / {
+        proxy_pass http://127.0.0.1:${NAO_HOST_PORT};
+
+        # Standard Proxy Headers
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # WebSocket & SSE streaming support (real-time AI chat responses)
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_cache off;
+
+        # Extended timeouts for AI agent queries & streaming
         proxy_connect_timeout 300s;
         proxy_send_timeout    300s;
         proxy_read_timeout    300s;

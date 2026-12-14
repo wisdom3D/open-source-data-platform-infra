@@ -1,6 +1,7 @@
 # ==============================================================================
 # Open Source Data Platform - Infrastructure Docker Compose
-# Services: PostgreSQL 16, Apache Airflow 2.9.2 (LocalExecutor + dbt), Apache Superset 4.0.1
+# Services: PostgreSQL 16, Apache Airflow 2.9.2 (LocalExecutor + dbt),
+#           Apache Superset 4.0.1, nao AI Data Agent
 # Sizing target: 4 vCPU / 8 GB+ RAM VPS
 # ==============================================================================
 
@@ -82,6 +83,9 @@ services:
       SUPERSET_DB: ${SUPERSET_DB:-superset}
       SUPERSET_DB_USER: ${SUPERSET_DB_USER:-superset}
       SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD}
+      NAO_DB: ${NAO_DB:-nao_backend}
+      NAO_DB_USER: ${NAO_DB_USER:-nao}
+      NAO_DB_PASSWORD: ${NAO_DB_PASSWORD}
       ANALYTICS_STAGING_DB: ${ANALYTICS_STAGING_DB:-analytics_staging}
       ANALYTICS_PROD_DB: ${ANALYTICS_PROD_DB:-analytics_prod}
       DBT_DB_USER: ${DBT_DB_USER:-dbt_runner}
@@ -242,6 +246,41 @@ services:
         limits:
           cpus: "1.5"
           memory: 2048M
+
+  # ============================================================================
+  # 7. NAO AI DATA AGENT (Agentic BI & Natural Language Analytics)
+  # ============================================================================
+  nao:
+    image: getnao/nao:latest
+    container_name: data_platform_nao
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SERVER_PORT: 5005
+      BETTER_AUTH_URL: https://${NAO_DOMAIN:-ai.example.com}
+      BETTER_AUTH_SECRET: ${NAO_BETTER_AUTH_SECRET}
+      DB_URI: postgresql://${NAO_DB_USER:-nao}:${NAO_DB_PASSWORD:-nao}@postgres:5432/${NAO_DB:-nao_backend}
+      NAO_CONTEXT_SOURCE: ${NAO_CONTEXT_SOURCE:-local}
+      NAO_DEFAULT_PROJECT_PATH: /app/project
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      # Bound strictly to loopback 127.0.0.1 for Nginx reverse proxying or SSH tunnel
+      - "127.0.0.1:${NAO_HOST_PORT:-5005}:5005"
+    volumes:
+      - ${NAO_PROJECT_HOST_PATH:-/opt/nao-project}:/app/project
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+    networks:
+      - data_platform_net
 
 # ==============================================================================
 # VOLUMES & NETWORKS

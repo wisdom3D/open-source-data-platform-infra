@@ -17,6 +17,10 @@ SUPERSET_DB="${SUPERSET_DB:-superset}"
 SUPERSET_DB_USER="${SUPERSET_DB_USER:-superset}"
 SUPERSET_DB_PASSWORD="${SUPERSET_DB_PASSWORD:-superset}"
 
+NAO_DB="${NAO_DB:-nao_backend}"
+NAO_DB_USER="${NAO_DB_USER:-nao}"
+NAO_DB_PASSWORD="${NAO_DB_PASSWORD:-nao}"
+
 ANALYTICS_STAGING_DB="${ANALYTICS_STAGING_DB:-analytics_staging}"
 ANALYTICS_PROD_DB="${ANALYTICS_PROD_DB:-analytics_prod}"
 DBT_DB_USER="${DBT_DB_USER:-dbt_runner}"
@@ -80,7 +84,17 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "${SUPERSET_DB}" <<
 EOSQL
 
 # ------------------------------------------------------------------------------
-# 3. Analytics Staging and Production Databases (Medallion Architecture for dbt & analysts)
+# 3. nao Metadata & Chat History Database
+# ------------------------------------------------------------------------------
+create_user "${NAO_DB_USER}" "${NAO_DB_PASSWORD}"
+create_database "${NAO_DB}" "${NAO_DB_USER}"
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "${NAO_DB}" <<-EOSQL
+    GRANT ALL PRIVILEGES ON DATABASE ${NAO_DB} TO ${NAO_DB_USER};
+    GRANT ALL ON SCHEMA public TO ${NAO_DB_USER};
+EOSQL
+
+# ------------------------------------------------------------------------------
+# 4. Analytics Staging and Production Databases (Medallion Architecture for dbt & analysts)
 # ------------------------------------------------------------------------------
 create_user "${DBT_DB_USER}" "${DBT_DB_PASSWORD}"
 create_database "${ANALYTICS_STAGING_DB}" "${DBT_DB_USER}"

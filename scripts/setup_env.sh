@@ -76,6 +76,16 @@ else
 fi
 log_info "Superset Domain: ${BOLD}${SUPERSET_DOMAIN}${RESET}"
 
+# nao AI Data Agent Domain
+DEFAULT_NAO_DOMAIN="ai.example.com"
+if [[ -t 0 ]]; then
+    read -r -p "  Enter nao AI Domain [ex: ai.mydomain.com]: " INPUT_NAO_DOMAIN
+    NAO_DOMAIN="${INPUT_NAO_DOMAIN:-$DEFAULT_NAO_DOMAIN}"
+else
+    NAO_DOMAIN="${NAO_DOMAIN:-$DEFAULT_NAO_DOMAIN}"
+fi
+log_info "nao AI Domain: ${BOLD}${NAO_DOMAIN}${RESET}"
+
 log_step "2/3 : Ports & Paths Configuration"
 
 # PostgreSQL Loopback Host Port
@@ -98,6 +108,16 @@ else
     DBT_PROJECT_HOST_PATH="${DBT_PROJECT_HOST_PATH:-$DEFAULT_DBT_PATH}"
 fi
 log_info "dbt Host Path: ${BOLD}${DBT_PROJECT_HOST_PATH}${RESET}"
+
+# External nao Project Context Directory
+DEFAULT_NAO_PATH="/opt/nao-project"
+if [[ -t 0 ]]; then
+    read -r -p "  Enter absolute host path for nao context project [default: /opt/nao-project]: " INPUT_NAO_PATH
+    NAO_PROJECT_HOST_PATH="${INPUT_NAO_PATH:-$DEFAULT_NAO_PATH}"
+else
+    NAO_PROJECT_HOST_PATH="${NAO_PROJECT_HOST_PATH:-$DEFAULT_NAO_PATH}"
+fi
+log_info "nao Context Host Path: ${BOLD}${NAO_PROJECT_HOST_PATH}${RESET}"
 
 # Admin Email
 DEFAULT_ADMIN_EMAIL="admin@example.com"
@@ -123,6 +143,7 @@ fi
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
 AIRFLOW_DB_PASSWORD=$(openssl rand -hex 16)
 SUPERSET_DB_PASSWORD=$(openssl rand -hex 16)
+NAO_DB_PASSWORD=$(openssl rand -hex 16)
 DBT_DB_PASSWORD=$(openssl rand -hex 16)
 AIRFLOW_ADMIN_PASSWORD=$(openssl rand -hex 16)
 SUPERSET_ADMIN_PASSWORD=$(openssl rand -hex 16)
@@ -130,6 +151,7 @@ SUPERSET_ADMIN_PASSWORD=$(openssl rand -hex 16)
 # Cryptographic Session & Fernet Keys
 AIRFLOW_SECRET_KEY=$(openssl rand -hex 32)
 SUPERSET_SECRET_KEY=$(openssl rand -base64 42)
+NAO_BETTER_AUTH_SECRET=$(openssl rand -base64 32)
 
 # Airflow Fernet Key (Standard 32-byte URL-safe base64 key with '=' padding)
 if command -v python3 >/dev/null 2>&1 && python3 -c "import cryptography" >/dev/null 2>&1; then
@@ -155,6 +177,7 @@ cat <<EOF > "$ENV_FILE"
 # ==============================================================================
 AIRFLOW_DOMAIN=${AIRFLOW_DOMAIN}
 SUPERSET_DOMAIN=${SUPERSET_DOMAIN}
+NAO_DOMAIN=${NAO_DOMAIN}
 
 # ==============================================================================
 # [OBLIGATOIRE / AUTO-GENERE] 2. SECRETS CRYPTOGRAPHIQUES & MOTS DE PASSE
@@ -163,6 +186,12 @@ SUPERSET_DOMAIN=${SUPERSET_DOMAIN}
 AIRFLOW__CORE__FERNET_KEY=${AIRFLOW_FERNET_KEY}
 AIRFLOW__WEBSERVER__SECRET_KEY=${AIRFLOW_SECRET_KEY}
 SUPERSET_SECRET_KEY=${SUPERSET_SECRET_KEY}
+NAO_BETTER_AUTH_SECRET=${NAO_BETTER_AUTH_SECRET}
+
+# --- Clés API LLM pour nao (renseignez au moins un fournisseur) ---
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+GEMINI_API_KEY=
 
 # --- Mots de Passe Bases de Données PostgreSQL ---
 POSTGRES_USER=postgres
@@ -173,6 +202,9 @@ AIRFLOW_DB_PASSWORD=${AIRFLOW_DB_PASSWORD}
 
 SUPERSET_DB_USER=superset
 SUPERSET_DB_PASSWORD=${SUPERSET_DB_PASSWORD}
+
+NAO_DB_USER=nao
+NAO_DB_PASSWORD=${NAO_DB_PASSWORD}
 
 DBT_DB_USER=dbt_runner
 DBT_DB_PASSWORD=${DBT_DB_PASSWORD}
@@ -196,13 +228,17 @@ SUPERSET_ADMIN_LASTNAME=Admin
 POSTGRES_HOST_PORT=${POSTGRES_HOST_PORT}
 AIRFLOW_HOST_PORT=8080
 SUPERSET_HOST_PORT=8088
+NAO_HOST_PORT=5005
 
 DBT_PROJECT_HOST_PATH=${DBT_PROJECT_HOST_PATH}
+NAO_PROJECT_HOST_PATH=${NAO_PROJECT_HOST_PATH}
+NAO_CONTEXT_SOURCE=local
 AIRFLOW_UID=50000
 
 POSTGRES_DB=postgres
 AIRFLOW_DB=airflow_backend
 SUPERSET_DB=superset
+NAO_DB=nao_backend
 ANALYTICS_STAGING_DB=analytics_staging
 ANALYTICS_PROD_DB=analytics_prod
 
@@ -238,12 +274,17 @@ echo -e "   URL      : http://${SUPERSET_DOMAIN}"
 echo -e "   Username : ${BOLD}admin${RESET}"
 echo -e "   Password : ${GREEN}${SUPERSET_ADMIN_PASSWORD}${RESET}"
 echo ""
-echo -e "${BOLD}3. PostgreSQL Master & Service Accounts :${RESET}"
+echo -e "${BOLD}3. nao AI Data Agent Web UI :${RESET}"
+echo -e "   URL      : http://${NAO_DOMAIN}"
+echo -e "   Note     : Add at least one LLM API key (OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY) in .env"
+echo ""
+echo -e "${BOLD}4. PostgreSQL Master & Service Accounts :${RESET}"
 echo -e "   Host (Loopback) : 127.0.0.1:${POSTGRES_HOST_PORT}"
 echo -e "   postgres (root) : ${POSTGRES_PASSWORD}"
 echo -e "   dbt_runner      : ${DBT_DB_PASSWORD}"
 echo -e "   airflow         : ${AIRFLOW_DB_PASSWORD}"
 echo -e "   superset        : ${SUPERSET_DB_PASSWORD}"
+echo -e "   nao             : ${NAO_DB_PASSWORD}"
 echo "------------------------------------------------------------------------"
 echo -e "${CYAN}Next Step: Run the One-Click Deployment script:${RESET}"
 echo -e "   ${BOLD}sudo ./deploy.sh${RESET}"

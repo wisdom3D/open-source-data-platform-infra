@@ -4,6 +4,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16--alpine-336791?logo=postgresql)](https://www.postgresql.org/)
 [![Apache Airflow](https://img.shields.io/badge/Apache_Airflow-2.9.2-017CEE?logo=apacheairflow)](https://airflow.apache.org/)
 [![Apache Superset](https://img.shields.io/badge/Apache_Superset-4.0.1-23C5B1?logo=apachesuperset)](https://superset.apache.org/)
+[![nao](https://img.shields.io/badge/nao-Agentic_BI-6C47FF)](https://github.com/getnao/nao)
 [![dbt-core](https://img.shields.io/badge/dbt-postgres_1.8-FF694B?logo=dbt)](https://www.getdbt.com/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-green.svg)](LICENSE)
 
@@ -26,50 +27,47 @@ Ce dépôt est un **template open-source prêt à l'emploi** pour déployer une 
 Cette infrastructure est conçue pour **cohabiter pacifiquement avec des services déjà actifs sur l'hôte** (notamment une instance PostgreSQL locale sur le port standard `5432` et un serveur Web Nginx gérant déjà d'autres sites) :
 
 ```
-                                  [ INTERNET PUBLIC ]
-                                           │
-                        ┌──────────────────┴──────────────────┐
-                        ▼                                     ▼
-             https://${AIRFLOW_DOMAIN}             https://${SUPERSET_DOMAIN}
-                        │                                     │
-       ┌────────────────┼─────────────────────────────────────┼────────────────┐
-       │ HÔTE VPS       ▼                                     ▼                │
-       │     [ Nginx Reverse Proxy Hôte (ports 80 / 443 SSL Certbot) ]         │
-       │        ├── proxy_pass ────────────────────────┐                      │
-       │        │   (WebSockets + X-Forwarded-Proto)    │                      │
-       │        ▼                                       ▼                      │
-       │  127.0.0.1:${AIRFLOW_HOST_PORT}         127.0.0.1:${SUPERSET_HOST_PORT} │
-       │  (défaut: 8080)                         (défaut: 8088)                │
-       │        │                                       │                      │
-       │        │         [ Instance Postgres Hôte sur port 5432 (intacte) ]   │
-       │        │                                                              │
-       │        ▼                                                              │
-       │  ┌─────────────────────────────────────────────────────────────┐      │
-       │  │ RÉSEAU DOCKER (Conteneurs isolés)                           │      │
-       │  │                                                             │      │
-       │  │   ├── [ Airflow Webserver ] (LocalExecutor)                 │      │
-       │  │   ├── [ Airflow Scheduler ]                                 │      │
-       │  │   │        │                                                │      │
-       │  │   │        └── Volume: /opt/airflow/dbt_project ◄───┐       │      │
-       │  │   │                                                 │       │      │
-       │  │   ├── [ Superset Webserver ] (Jinja activé)         │       │      │
-       │  │   └── [ PostgreSQL 16 (Multi-bases) ]               │       │      │
-       │  │            └── Port 5432 interne                    │       │      │
-       │  │                 ├── airflow_backend                 │       │      │
-       │  │                 ├── superset                        │       │      │
-       │  │                 ├── analytics_staging               │       │      │
-       │  │                 └── analytics_prod                  │       │      │
-       │  │                      ├── Schémas: raw, staging, marts, sandbox     │
-       │  │                      └── Rôles: role_analyst, role_prod_readonly   │
-       │  └────────────────────▲────────────────────────────────┼───────┘      │
-       │                       │                                │              │
-       │  127.0.0.1:${POSTGRES_HOST_PORT} (défaut: 5433)        │              │
-       │  ▲                                                     │              │
-       └──┼─────────────────────────────────────────────────────┼──────────────┘
-          │                                                     │
-   [ Tunnel SSH Sécurisé ]                     [ Montage Hôte: /opt/dbt-analytics ]
-   Match Group 'db_tunnelers'                  Dépôt Git dbt externe synchronisé
-   (Comptes sans shell /bin/false)             par l'équipe des analystes data
+                                     [ INTERNET PUBLIC ]
+                                              │
+                     ┌────────────────────────┼────────────────────────┐
+                     ▼                        ▼                        ▼
+          https://${AIRFLOW_DOMAIN}  https://${SUPERSET_DOMAIN}  https://${NAO_DOMAIN}
+                     │                        │                        │
+   ┌─────────────────┼────────────────────────┼────────────────────────┼─────────────────┐
+   │ HÔTE VPS        ▼                        ▼                        ▼                 │
+   │     [ Nginx Reverse Proxy Hôte (ports 80 / 443 SSL Certbot) ]                       │
+   │        ├── proxy_pass ───────────────────┼───────────────────────┐                  │
+   │        │   (WebSockets / SSE + X-Forwarded-Proto)                │                  │
+   │        ▼                                 ▼                       ▼                  │
+   │  127.0.0.1:${AIRFLOW_HOST_PORT}   127.0.0.1:${SUPERSET_HOST_PORT}  127.0.0.1:${NAO_HOST_PORT}
+   │  (défaut: 8080)                   (défaut: 8088)                   (défaut: 5005)   │
+   │        │                                 │                       │                  │
+   │        │         [ Instance Postgres Hôte sur port 5432 (intacte) ]                 │
+   │        │                                                                            │
+   │        ▼                                                                            │
+   │  ┌────────────────────────────────────────────────────────────────────────────┐     │
+   │  │ RÉSEAU DOCKER (Conteneurs isolés)                                          │     │
+   │  │                                                                            │     │
+   │  │   ├── [ Airflow Webserver & Scheduler ] (LocalExecutor)                    │     │
+   │  │   │        └── Volume: /opt/airflow/dbt_project ◄── /opt/dbt-analytics     │     │
+   │  │   ├── [ Superset Webserver ] (Jinja activé)                                │     │
+   │  │   ├── [ nao AI Data Agent ] (getnao/nao:latest)                            │     │
+   │  │   │        └── Volume: /app/project ◄────────────── /opt/nao-project       │     │
+   │  │   └── [ PostgreSQL 16 (Multi-bases) ]                                      │     │
+   │  │            └── Port 5432 interne                                           │     │
+   │  │                 ├── airflow_backend                                        │     │
+   │  │                 ├── superset                                               │     │
+   │  │                 ├── nao_backend                                            │     │
+   │  │                 ├── analytics_staging  (bronze, silver, gold, <user>_dev)  │     │
+   │  │                 └── analytics_prod     (bronze, silver, gold)              │     │
+   │  └────────────────────▲───────────────────────────────────────────────────────┘     │
+   │                       │                                                             │
+   │  127.0.0.1:${POSTGRES_HOST_PORT} (défaut: 5433)                                     │
+   │  ▲                                                                                  │
+   └──┼──────────────────────────────────────────────────────────────────────────────────┘
+      │
+   [ Tunnel SSH Sécurisé ]
+   Match Group 'db_tunnelers' (Comptes sans shell /bin/false)
 ```
 
 ---
@@ -84,6 +82,7 @@ Cette infrastructure est conçue pour **cohabiter pacifiquement avec des service
 | **PostgreSQL 16** | `5432` | `127.0.0.1:5433` | `POSTGRES_HOST_PORT` | **Non** (Tunnel SSH exclusif sur `127.0.0.1:5433`) |
 | **Airflow Web** | `8080` | `127.0.0.1:8080` | `AIRFLOW_HOST_PORT` | **Oui** (Via Nginx HTTPS: `${AIRFLOW_DOMAIN}`) |
 | **Superset Web** | `8088` | `127.0.0.1:8088` | `SUPERSET_HOST_PORT` | **Oui** (Via Nginx HTTPS: `${SUPERSET_DOMAIN}`) |
+| **nao AI Agent** | `5005` | `127.0.0.1:5005` | `NAO_HOST_PORT` | **Oui** (Via Nginx HTTPS: `${NAO_DOMAIN}`) |
 
 ---
 
@@ -176,6 +175,7 @@ Sur votre VPS (Ubuntu 24.04 LTS ou Debian 12) :
 4. **Enregistrements DNS (Type A)** configurés chez votre registrar :
    - `AIRFLOW_DOMAIN` (ex: `elt.votre-domaine.com`) pointant vers l'IP de votre VPS.
    - `SUPERSET_DOMAIN` (ex: `bi.votre-domaine.com`) pointant vers l'IP de votre VPS.
+   - `NAO_DOMAIN` (ex: `ai.votre-domaine.com`) pointant vers l'IP de votre VPS.
 
 ---
 
@@ -206,21 +206,21 @@ chmod +x deploy.sh
 sudo ./deploy.sh
 
 # 5. Activer le certificat HTTPS Let's Encrypt (recommandé après déploiement)
-sudo certbot --nginx -d "${AIRFLOW_DOMAIN}" -d "${SUPERSET_DOMAIN}"
+sudo certbot --nginx -d "${AIRFLOW_DOMAIN}" -d "${SUPERSET_DOMAIN}" -d "${NAO_DOMAIN}"
 ```
 
 #### Ce que prend en charge l'assistant [scripts/setup_env.sh](scripts/setup_env.sh) :
-- Demande interactivement vos domaines FQDN (`AIRFLOW_DOMAIN`, `SUPERSET_DOMAIN`), le port loopback PostgreSQL (défaut `5433`) et le chemin dbt.
-- Génère automatiquement des clés cryptographiques et des mots de passe robustes (OpenSSL 128-bit) pour PostgreSQL, Airflow et Superset.
-- Crée le fichier `.env` avec les permissions strictes `chmod 600 .env` et affiche un récapitulatif clair de tous les identifiants générés.
+- Demande interactivement vos domaines FQDN (`AIRFLOW_DOMAIN`, `SUPERSET_DOMAIN`, `NAO_DOMAIN`), le port loopback PostgreSQL (défaut `5433`) et les chemins dbt / nao.
+- Génère automatiquement des clés cryptographiques et des mots de passe robustes (OpenSSL 128-bit) pour PostgreSQL, Airflow, Superset et nao (`NAO_BETTER_AUTH_SECRET`).
+- Crée le fichier `.env` avec les permissions strictes `chmod 600 .env` et affiche un récapitulatif clair de tous les identifiants générés (pensez à renseigner au moins une clé API LLM `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` ou `GEMINI_API_KEY` dans `.env` pour nao).
 
 #### Ce que réalise ensuite automatiquement [deploy.sh](deploy.sh) :
-1. **Permissions dbt :** Prépare le dossier `${DBT_PROJECT_HOST_PATH}` et configure l'ownership `50000:0` (UID Airflow).
-2. **Build & Start :** Compile les images Docker custom et démarre tous les conteneurs avec `docker compose up -d --build`.
+1. **Permissions dbt & nao :** Prépare les dossiers `${DBT_PROJECT_HOST_PATH}` (ownership `50000:0` pour Airflow) et `${NAO_PROJECT_HOST_PATH}` (contexte nao).
+2. **Pull/Build & Postgres :** Télécharge/compile les images Docker et démarre PostgreSQL en premier.
 3. **Attente active :** Sonde le conteneur PostgreSQL via `pg_isready` jusqu'à ce qu'il soit pleinement opérationnel.
-4. **Gouvernance Médaillon & RBAC :** Applique automatiquement [sql/01_roles_and_governance.sql](sql/01_roles_and_governance.sql) sur `analytics_staging` et `analytics_prod`.
+4. **Base nao, Gouvernance Médaillon & Démarrage complet :** Crée/vérifie la base `nao_backend`, applique [sql/01_roles_and_governance.sql](sql/01_roles_and_governance.sql) sur `analytics_staging` et `analytics_prod`, puis démarre Airflow, Superset et nao.
 5. **Initialisation Superset :** Exécute les migrations de métadonnées, crée le compte administrateur et charge les rôles/permissions.
-6. **Vhost Nginx isolé :** Génère `/etc/nginx/sites-available/open-source-data-platform.conf` via `envsubst`, l'active dans `sites-enabled`, valide la syntaxe (`nginx -t`) et recharge Nginx sans interruption de service.
+6. **Vhost Nginx isolé :** Génère `/etc/nginx/sites-available/open-source-data-platform.conf` via `envsubst` (Airflow, Superset et nao), l'active dans `sites-enabled`, valide la syntaxe (`nginx -t`) et recharge Nginx sans interruption de service.
 7. **Rapport final :** Affiche un récapitulatif complet des points d'accès et la commande Certbot.
 
 ---
@@ -294,7 +294,7 @@ Pour intégrer Airflow et Superset au serveur Nginx de l'hôte **sans risquer d'
 set -a && source .env && set +a
 
 # 2. Substituer les variables dans le template sans écraser les variables internes Nginx
-envsubst '${AIRFLOW_DOMAIN} ${SUPERSET_DOMAIN} ${AIRFLOW_HOST_PORT} ${SUPERSET_HOST_PORT}' \
+envsubst '${AIRFLOW_DOMAIN} ${SUPERSET_DOMAIN} ${NAO_DOMAIN} ${AIRFLOW_HOST_PORT} ${SUPERSET_HOST_PORT} ${NAO_HOST_PORT}' \
   < nginx/data-platform.conf.template \
   | sudo tee /etc/nginx/sites-available/open-source-data-platform.conf
 
@@ -308,7 +308,7 @@ sudo nginx -t
 sudo systemctl reload nginx
 
 # 6. Activer le certificat HTTPS Let's Encrypt automatique
-sudo certbot --nginx -d "${AIRFLOW_DOMAIN}" -d "${SUPERSET_DOMAIN}"
+sudo certbot --nginx -d "${AIRFLOW_DOMAIN}" -d "${SUPERSET_DOMAIN}" -d "${NAO_DOMAIN}"
 ```
 
 ---
@@ -357,6 +357,7 @@ docker compose logs -f airflow-init superset-init postgres
 Accédez ensuite directement à vos interfaces web sécurisées en HTTPS :
 - **Airflow :** `https://${AIRFLOW_DOMAIN}`
 - **Superset :** `https://${SUPERSET_DOMAIN}`
+- **nao AI Data Agent :** `https://${NAO_DOMAIN}`
 
 ---
 
